@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Human Heart Anatomy Explorer</title>
+<script>function fail(m){var d=document.getElementById('err')||document.createElement('div');d.id='err';d.style.cssText='position:fixed;left:8px;right:8px;top:70px;z-index:99;background:#fff;color:#900;border:3px solid #900;padding:10px;font:15px sans-serif';d.textContent='Problem: '+m;(document.body||document.documentElement).appendChild(d)}
+addEventListener('error',function(e){fail(e.message+' (line '+e.lineno+')')});</script>
 <style>
 :root{box-sizing:border-box;--bg:#eef3f4;--ink:#17303a;--card:#fff;--line:#c9d8dc;--ac:#a3213a;color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101c22;--ink:#e6f0f2;--card:#1a2a32;--line:#304650;--ac:#e8657d;color-scheme:dark}}
@@ -49,8 +51,10 @@ footer{padding:3px;font-size:.75rem;border-top-width:1px}
 <div class="row" id="learn"></div><div id="act"></div>
 <p><small>This is a simplified teaching model built from shapes, not a medical scan. Compare it with your textbook.</small></p>
 </main>
-<footer>By: A.R (PhD Scholar in Computational Chemistry)</footer>
+<footer>By: A.R (PhD Scholar in Computational Chemistry) · v11</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script>window.THREE||fail('The 3D library did not load. Check the internet connection.')</script>
 <script>
 const $=s=>document.querySelector(s),T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
 const D=`ra|Right atrium|Upper chamber on the heart's right|Receives oxygen-poor blood from the body|Passes it to the right ventricle
@@ -209,7 +213,7 @@ function frame(now){const dt=Math.min(.05,(now-prev)/1000)*beat;prev=now;const s
  ['ra','la','rv','lv'].forEach(k=>{const s=1-.07*((k[1]=='a'?atr:ven)?Math.sin(Math.PI*(k[1]=='a'?t/.15:(t-.15)/.35)):0);G[k].children.forEach(m=>{m.scale.set(s,s,1)})});
  valves.forEach(v=>{const open=v.semi?ven:!ven;v.f.rotation.z=open?(v.semi?-1.25:1.25):0});
  for(const k in G){const g=G[k],c=g.userData.c;g.position.set(expl?c.x*.6:0,expl?c.y*.45:0,expl?c.z*.8:0)}
- flow.forEach(p=>{const go=p.type=='vein'?1:p.type=='in'?(ven?0:atr?1.6:1):(ven?2.2:.35);p.u=(p.u+dt*sp*go*.45*hr/75)%1;p.m.position.copy(p.c.getPoint(p.u));p.m.visible=!!play&&!expl;p.m.material.depthTest=!!(cut||trans)});
+ flow.forEach(p=>{const go=p.type=='vein'?1:p.type=='in'?(ven?0:atr?1.6:1):ven?2.2:p.u<=(p.c===curves.rout?gate.rout:p.c===curves.lout?gate.lout:-1)?0:.35;p.u=(p.u+dt*sp*go*.45*hr/75)%1;p.m.position.copy(p.c.getPoint(p.u));p.m.visible=!!play&&!expl;p.m.material.depthTest=!!(cut||trans)});
  big.visible=!!play&&!expl;
  if(play){su+=dt*sp/2.5;if(su>=1){su=0;step=(step+1)%steps.length;}const s=steps[step];let u=su;if(s[1]=='rin'||s[1]=='lin')u=(su+(step==2||step==7?1:0))/2;if(s[1]=='pv2')u=su;
   big.position.copy(curves[s[1]].getPoint(u));big.material.color.set(step<5?0x2f8cff:0xff3040);if(dt&&!sim){sel='';const h=`<b>Step ${step+1} of 10:</b> ${s[0]}<p>${atr?'Atrial systole: atria contract':ven?'Ventricular systole: ventricles contract':'Diastole: heart relaxes and fills'}</p>`;if(info.dataset.k!==h){info.dataset.k=h;info.innerHTML=h}}}
@@ -229,6 +233,12 @@ menu.append(closer,$('#tabs'),bar,$('#views').parentNode,document.querySelector(
 const shut=()=>menu.hidden=true;opener.onclick=()=>menu.hidden=false;closer.onclick=shut;card.hidden=true;
 menu.addEventListener('change',shut);menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b===closer||!b.isConnected||b.closest('#tabs')||b.closest('#act')||panes[2][0].contains(b))return;if(b.closest('#learn')&&b.textContent!='Identify parts')return;shut()});
 new ResizeObserver(size).observe(st);
+const gate={};[['rout',[-.24,0,.35]],['lout',[.1,-.1,.08]]].forEach(([k,v])=>{let best=9;for(let u=0;u<=1;u+=.01){const d=curves[k].getPoint(u).distanceTo(V(...v));if(d<best){best=d;gate[k]=u}}});
+const pad=document.createElement('div');pad.id='pad';view.append(pad);
+const zoom=d=>dist=Math.min(16,Math.max(3.5,dist+d)),move=(x,y)=>{root.position.x+=x;root.position.y+=y};
+[['+','Zoom in',()=>zoom(-.8)],['▲','Move up',()=>move(0,.25)],['−','Zoom out',()=>zoom(.8)],['◀','Move left',()=>move(-.25,0)],['⟲','Reset view',()=>{root.position.set(0,0,0);root.rotation.set(0,0,0);dist=9}],['▶','Move right',()=>move(.25,0)],['',''],['▼','Move down',()=>move(0,-.25)]].forEach(([t,n,f])=>{const b=document.createElement(f?'button':'span');b.textContent=t;if(f){b.title=n;b.setAttribute('aria-label',n);b.onclick=f}pad.append(b)});
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k={ArrowUp:()=>move(0,.25),ArrowDown:()=>move(0,-.25),ArrowLeft:()=>move(-.25,0),ArrowRight:()=>move(.25,0),'+':()=>zoom(-.8),'=':()=>zoom(-.8),'-':()=>zoom(.8)}[e.key];if(k){e.preventDefault();k()}});
+const ps=document.createElement('style');ps.textContent='#pad{display:none;position:absolute;right:8px;top:36px;z-index:4;grid-template-columns:repeat(3,38px);gap:3px}#pad button{min-height:36px;padding:0;font-size:17px}@media(min-width:700px){#pad{display:grid}}';document.head.append(ps);
 const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
 hud.innerHTML='<div class="top"><b id="ph"></b><button id="hx" aria-label="Close simulation">✕</button></div><canvas id="ecg" width="600" height="100"></canvas><div id="vs"></div><label>Heart rate <b id="bpm"></b><input id="rate" type="range" min="40" max="180" value="75"></label><div class="row"><button data-r="55">Sleep</button><button data-r="75">Rest</button><button data-r="150">Exercise</button><button id="snd">Sound off</button></div><small>Teaching model: ECG shape and volumes are typical approximations.</small>';view.append(hud);
 const hs=document.createElement('style');hs.textContent='#hud{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;background:#120c12ee;color:#fff;border:1px solid #d9a62e;border-radius:12px;padding:6px 10px;font-size:13px}#hud .top{display:flex;justify-content:space-between;align-items:center}#hud button{min-height:32px;padding:4px 10px;background:#2a1c22;color:#fff}#hud .row{margin:2px 0}#ecg{position:static;width:100%;height:56px;display:block;background:#06140c;border-radius:6px}#rate{width:100%}';document.head.append(hs);
